@@ -1,0 +1,54 @@
+[Unit]
+Description=Checkout Doorman Core API (decision engine and collector)
+Wants=network-online.target
+After=network-online.target postgresql@17-main.service
+# Skipped (not failed) until the application has been deployed.
+ConditionPathExists=/opt/checkout-doorman/packages/core/src/server/main.ts
+
+[Service]
+Type=simple
+User=doorman
+Group=doorman
+WorkingDirectory=/opt/checkout-doorman
+Environment=NODE_ENV=production
+Environment=HOME=/var/lib/doorman
+# The edge reaches the Core API over this socket; TCP stays on loopback for
+# health checks and operator tooling.
+Environment=DOORMAN_UNIX_SOCKET=/run/doorman/core.sock
+Environment=HOST=127.0.0.1
+Environment=PORT=3100
+Environment=DOORMAN_IP_INDEX_PATH=/var/lib/doorman/ip-intel/ip-intel.bin
+# db.env holds DATABASE_URL; doorman.env holds DOORMAN_MASTER_KEY and
+# DOORMAN_EDGE_SECRET.
+EnvironmentFile=/etc/doorman/db.env
+EnvironmentFile=-/etc/doorman/doorman.env
+ExecStart=/usr/local/bin/node --experimental-strip-types packages/core/src/server/main.ts
+Restart=always
+RestartSec=2
+TimeoutStopSec=20
+LimitNOFILE=65536
+
+# /run/doorman holds core.sock. It is kept across restarts because other
+# services place their sockets next to it.
+RuntimeDirectory=doorman
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+UMask=0007
+
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target

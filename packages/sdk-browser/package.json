@@ -1,0 +1,16 @@
+{
+  "name": "@checkout-doorman/sdk-browser",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Checkout Doorman browser SDK: static, SRI-pinned, PCI DSS 6.4.3 clean collector with a hard identify() deadline",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "node scripts/build-sdk.mjs"
+  }
+}

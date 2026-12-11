@@ -8,8 +8,9 @@
     "node": ">=22.0.0"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && npm run build:sdk",
     "build:native": "node packages/ip-intel/scripts/build-native.mjs",
+    "build:sdk": "node packages/sdk-browser/scripts/build-sdk.mjs",
     "ip:update": "node packages/ip-intel/scripts/build-ip-index.mjs",
     "db:migrate": "node --experimental-strip-types packages/core/src/db/migrate.ts",
     "start:core": "node --experimental-strip-types packages/core/src/server/main.ts",
@@ -19,7 +20,8 @@
     "test:engine": "node --test --experimental-strip-types tests/engine/*.test.ts",
     "test:api": "node --test --experimental-strip-types tests/api/*.test.ts",
     "test:replay": "node --test --experimental-strip-types tests/replay/*.test.ts",
-    "test": "npm run test:ip && npm run test:db && npm run test:engine && npm run test:api && npm run test:replay"
+    "test:sdk": "node --test --experimental-strip-types tests/sdk/*.test.ts",
+    "test": "npm run test:ip && npm run test:db && npm run test:engine && npm run test:api && npm run test:replay && npm run test:sdk"
   },
   "dependencies": {
     "fastify": "^5.2.0",
