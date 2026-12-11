@@ -11,6 +11,8 @@ import { AuthSiteCache, DecisionContextCache, PicassoCache, SessionCache } from 
 import type { AuthSiteCacheOptions, DecisionContextCacheOptions, SessionCacheOptions } from './caches.ts';
 import { registerCe3Routes } from './ce3.ts';
 import { registerCollectorRoutes } from './collector.ts';
+import { registerConsoleRoutes } from './console.ts';
+import type { ConsoleHandle, ConsoleOptions } from './console.ts';
 import { requireApiKey } from './context.ts';
 import type { IpIntelLike, ServerDeps } from './context.ts';
 import { registerDecideRoutes } from './decide.ts';
@@ -62,6 +64,8 @@ export interface DoormanServerOptions {
   authCache?: Omit<AuthSiteCacheOptions, 'masterKey' | 'onError'>;
   telemetry?: Omit<TelemetryBufferOptions, 'onError'>;
   outbox?: Omit<OutboxDispatcherOptions, 'onError'> & { enabled?: boolean };
+  /** Operator console, landing page and the edge's CNAME hook; served from a pool of their own. */
+  console?: Omit<ConsoleOptions, 'masterKey'>;
 }
 
 export interface ListenOptions {
@@ -80,6 +84,8 @@ export interface DoormanServer {
   picasso: PicassoCache;
   telemetry: TelemetryBuffer;
   outbox: OutboxDispatcher;
+  /** Operator console: its secondary pool and login throttle. */
+  console: ConsoleHandle;
   ipReader: IpIntelLike | null;
   /** Listens on a Unix socket and / or a TCP address; returns the bound addresses. */
   listen(options: ListenOptions): Promise<string[]>;
@@ -181,9 +187,10 @@ export async function createDoormanServer(options: DoormanServerOptions = {}): P
     }
   }
 
+  const masterKey = options.masterKey ?? process.env.DOORMAN_MASTER_KEY ?? DEVELOPMENT_MASTER_KEY;
   const auth = new AuthSiteCache(pool, {
     ...options.authCache,
-    masterKey: options.masterKey ?? process.env.DOORMAN_MASTER_KEY ?? DEVELOPMENT_MASTER_KEY,
+    masterKey,
     onError: logError,
   });
   const sessions = new SessionCache(options.sessionCache);
@@ -289,6 +296,11 @@ export async function createDoormanServer(options: DoormanServerOptions = {}): P
   registerImportRoutes(app, deps);
   registerCe3Routes(app, deps);
   registerVerifyIntegrationRoutes(app, deps);
+  const consoleHandle = registerConsoleRoutes(app, deps, {
+    ...options.console,
+    masterKey,
+    allowPrivateWebhookTargets: options.console?.allowPrivateWebhookTargets ?? options.outbox?.allowPrivateTargets,
+  });
 
   app.addHook('onClose', async () => {
     await Promise.all(
@@ -303,6 +315,7 @@ export async function createDoormanServer(options: DoormanServerOptions = {}): P
     await outbox.stop();
     await telemetry.close();
     await auth.stop();
+    await consoleHandle.close();
     for (const path of socketPaths) {
       try {
         unlinkSync(path);
@@ -345,6 +358,7 @@ export async function createDoormanServer(options: DoormanServerOptions = {}): P
     picasso,
     telemetry,
     outbox,
+    console: consoleHandle,
     ipReader,
     async listen(listenOptions: ListenOptions): Promise<string[]> {
       const bound: string[] = [];

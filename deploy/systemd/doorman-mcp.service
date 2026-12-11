@@ -1,0 +1,78 @@
+[Unit]
+Description=Checkout Doorman MCP server (isolated, read-only investigation tools)
+Wants=network-online.target
+After=network-online.target postgresql@17-main.service
+# Skipped (not failed) until the application has been deployed.
+ConditionPathExists=/opt/checkout-doorman/packages/mcp/src/main.ts
+
+[Service]
+Type=simple
+User=doorman
+Group=doorman
+WorkingDirectory=/opt/checkout-doorman
+Environment=NODE_ENV=production
+Environment=HOME=/var/lib/doorman
+# The edge reaches this server on loopback TCP by default (DOORMAN_MCP_ADDR
+# of doorman-edge.service) or, when pointed at it, over this socket.
+Environment=DOORMAN_MCP_HOST=127.0.0.1
+Environment=DOORMAN_MCP_PORT=3200
+Environment=DOORMAN_MCP_UNIX_SOCKET=/run/doorman/mcp.sock
+# db.env holds DATABASE_URL. mcp.env is optional: set DOORMAN_MCP_DATABASE_URL
+# there to connect with a SELECT-only database role. doorman.env (master key,
+# edge secret) is deliberately not loaded: this process needs neither.
+EnvironmentFile=/etc/doorman/db.env
+EnvironmentFile=-/etc/doorman/mcp.env
+# The V8 heap limit sits well below MemoryMax, so the process collects
+# garbage long before the cgroup limit is reached.
+ExecStart=/usr/local/bin/node --experimental-strip-types --max-old-space-size=96 packages/mcp/src/main.ts
+Restart=always
+RestartSec=3
+TimeoutStopSec=10
+LimitNOFILE=4096
+
+# Hard cgroup ceilings: this service can never take CPU or memory away from
+# doorman-core or PostgreSQL, whatever an assistant asks of it.
+CPUQuota=35%
+CPUWeight=20
+MemoryHigh=128M
+MemoryMax=160M
+MemorySwapMax=0
+TasksMax=64
+IOWeight=20
+Nice=10
+# Under memory pressure this is the first Doorman process to go.
+OOMScoreAdjust=500
+
+# /run/doorman is shared with doorman-core.service (same owner and mode) and
+# kept across restarts because the other sockets live next to mcp.sock.
+RuntimeDirectory=doorman
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+UMask=0007
+
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+ProtectProc=invisible
+ProtectClock=true
+ProtectHostname=true
+ProtectKernelLogs=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+# A call outside the standard service set fails with EPERM.
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,9 @@
+{
+  "name": "@checkout-doorman/console",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Checkout Doorman operator console and public landing page: static assets served by the Core API, no build step",
+  "files": [
+    "public"
+  ]
+}

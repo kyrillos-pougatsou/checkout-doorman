@@ -1,0 +1,817 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Checkout Doorman — a business decision for every money action</title>
+<meta name="description" content="Checkout Doorman is a revenue and checkout protection service. Your backend gets a business decision per money action: allow, 3-D Secure, non-card rail only, deny the incentive, or block.">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f6f5f1;
+  --surface: #fffefb;
+  --sunken: #eeece5;
+  --ink: #17160f;
+  --muted: #5b594f;
+  --line: #dcd9ce;
+  --line-strong: #b9b5a6;
+  --accent: #7a4d00;
+  --accent-soft: #f2e7cf;
+  --on-ink: #f6f5f1;
+  --code-bg: #14130e;
+  --code-ink: #ebe8dd;
+  --code-muted: #9d9a8d;
+  --code-accent: #e5b454;
+  --code-line: #2e2c23;
+  --ok: #1a6b3c;
+  --warn: #8a5a00;
+  --rail: #1d55a8;
+  --deny: #6b3fa0;
+  --stop: #a8281e;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --wrap: 72rem;
+  --pad: 1.25rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f100d;
+    --surface: #161712;
+    --sunken: #0a0b08;
+    --ink: #ebe8dd;
+    --muted: #a8a598;
+    --line: #2a2b24;
+    --line-strong: #4a4b40;
+    --accent: #e5b454;
+    --accent-soft: #2b2513;
+    --on-ink: #0f100d;
+    --code-bg: #0a0b08;
+    --code-line: #2a2b24;
+    --ok: #6fd195;
+    --warn: #e5b454;
+    --rail: #7fb0f5;
+    --deny: #b99cf0;
+    --stop: #f08a7e;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 1rem/1.6 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3, p, ul, ol, dl, dd, figure, pre { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+a { color: inherit; }
+code, pre, .mono { font-family: var(--mono); }
+code { font-size: 0.9em; }
+.nw { white-space: nowrap; }
+::selection { background: var(--accent); color: var(--on-ink); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+[id] { scroll-margin-top: 5rem; }
+
+.wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 var(--pad); }
+.skip {
+  position: absolute; left: var(--pad); top: -4rem; z-index: 20;
+  background: var(--ink); color: var(--on-ink); padding: 0.5rem 0.875rem;
+  border-radius: 4px; text-decoration: none; font-size: 0.875rem;
+}
+.skip:focus { top: 0.5rem; }
+
+/* Header */
+.top {
+  position: sticky; top: 0; z-index: 10;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.top .wrap { display: flex; align-items: center; gap: 1.5rem; min-height: 3.75rem; }
+.brand {
+  display: inline-flex; align-items: center; gap: 0.55rem;
+  font-weight: 650; letter-spacing: -0.01em; text-decoration: none; white-space: nowrap;
+}
+.brand svg { width: 1.4rem; height: 1.4rem; flex: none; color: var(--accent); }
+.nav { display: none; margin-left: auto; gap: 1.5rem; font-size: 0.9rem; }
+.nav a { color: var(--muted); text-decoration: none; transition: color 0.15s ease; }
+.nav a:hover { color: var(--ink); }
+.top .btn { margin-left: auto; gap: 0; }
+@media (max-width: 27.99rem) {
+  .top .wrap { gap: 0.75rem; }
+  .top .btn { text-transform: capitalize; }
+  .top .btn .pre { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (min-width: 56rem) {
+  .nav { display: flex; }
+  .top .btn { margin-left: 0; }
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  padding: 0.7rem 1.15rem; border-radius: 6px; border: 1px solid transparent;
+  font: 600 0.95rem/1.2 var(--sans); text-decoration: none; white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.btn-primary { background: var(--ink); color: var(--on-ink); }
+.btn-primary:hover { background: var(--accent); }
+.btn-ghost { border-color: var(--line-strong); color: var(--ink); }
+.btn-ghost:hover { border-color: var(--ink); }
+.btn-sm { padding: 0.5rem 0.8rem; font-size: 0.82rem; }
+.btn svg { width: 0.95em; height: 0.95em; flex: none; }
+
+/* Shared type */
+.eyebrow {
+  display: block; font: 500 0.75rem/1.4 var(--mono);
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent);
+}
+.lbl {
+  font: 500 0.6875rem/1.4 var(--mono); letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--muted);
+}
+h1 {
+  font-size: clamp(2.1rem, 1.25rem + 3.6vw, 3.75rem);
+  line-height: 1.05; letter-spacing: -0.035em; font-weight: 700;
+  text-wrap: balance; max-width: 58rem;
+}
+h1 span { color: var(--muted); }
+@media (min-width: 40rem) { h1 span { display: block; } }
+h2 {
+  font-size: clamp(1.6rem, 1.15rem + 1.9vw, 2.35rem);
+  line-height: 1.12; letter-spacing: -0.025em; font-weight: 680;
+  text-wrap: balance;
+}
+h3 { font-size: 1.02rem; line-height: 1.3; letter-spacing: -0.01em; font-weight: 650; }
+p { text-wrap: pretty; }
+.lede { color: var(--muted); font-size: 1.075rem; max-width: 40rem; }
+p code, li code, dd code, figcaption code {
+  background: var(--sunken); border: 1px solid var(--line);
+  border-radius: 4px; padding: 0.08em 0.35em; white-space: nowrap;
+}
+
+section { padding: clamp(3.5rem, 2.5rem + 4vw, 6rem) 0; border-top: 1px solid var(--line); }
+.head { display: grid; gap: 0.9rem; margin-bottom: clamp(2rem, 1.5rem + 2vw, 3.25rem); }
+
+/* Verdict tags */
+.v {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  font: 600 0.8rem/1 var(--mono); letter-spacing: 0.01em;
+  padding: 0.4rem 0.55rem; border: 1px solid currentColor; border-radius: 4px;
+  background: transparent; white-space: nowrap;
+}
+.v::before { content: ""; width: 0.5rem; height: 0.5rem; background: currentColor; border-radius: 1px; flex: none; }
+.v-ok { color: var(--ok); }
+.v-warn { color: var(--warn); }
+.v-rail { color: var(--rail); }
+.v-deny { color: var(--deny); }
+.v-stop { color: var(--stop); }
+
+/* Hero */
+.hero { border-top: 0; padding-top: clamp(3rem, 2rem + 5vw, 6.5rem); }
+.hero-head { display: grid; gap: 1.25rem; margin-bottom: clamp(2rem, 1.5rem + 2vw, 3rem); }
+.hero-grid { display: grid; gap: 2.75rem; align-items: start; }
+.hero-grid > * { min-width: 0; }
+.hero-copy { display: grid; gap: 1.4rem; }
+.hero .code pre { font-size: 0.76rem; }
+.hero .lede { font-size: clamp(1.05rem, 1rem + 0.35vw, 1.2rem); }
+.cta { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.4rem; }
+.facts {
+  display: grid; gap: 0; margin-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+.facts div { padding: 0.9rem 0; border-bottom: 1px solid var(--line); display: grid; gap: 0.2rem; align-content: start; }
+.facts dd { font-size: 0.95rem; }
+@media (min-width: 40rem) {
+  .facts { grid-template-columns: repeat(3, 1fr); }
+  .facts div { padding: 0.9rem 1rem 0.9rem 0; border-bottom: 0; }
+  .facts div + div { padding-left: 1rem; border-left: 1px solid var(--line); }
+}
+@media (min-width: 62rem) {
+  .hero-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3.5rem; }
+}
+
+/* Code */
+.code {
+  background: var(--code-bg); color: var(--code-ink);
+  border: 1px solid var(--code-line); border-radius: 8px; overflow: hidden;
+  min-width: 0;
+}
+.code figcaption {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.15rem 0.75rem;
+  padding: 0.55rem 0.9rem; border-bottom: 1px solid var(--code-line);
+  font: 500 0.72rem/1.4 var(--mono); letter-spacing: 0.04em; color: var(--code-muted);
+}
+.code figcaption b { font-weight: 500; color: var(--code-ink); }
+.code pre {
+  padding: 0.95rem 0.9rem 1.05rem; overflow-x: auto;
+  font-size: 0.8rem; line-height: 1.65; tab-size: 2;
+}
+.code pre code { font-size: inherit; white-space: pre; background: transparent; border: 0; border-radius: 0; padding: 0; }
+.code .c { color: var(--code-muted); }
+.code .s { color: var(--code-accent); }
+.code .hl { color: var(--code-accent); font-weight: 600; }
+.code + .code { margin-top: 0.75rem; }
+.note { color: var(--muted); font-size: 0.9rem; margin-top: 0.9rem; }
+
+/* Verdicts */
+.verdicts { border-top: 1px solid var(--line-strong); }
+.verdict {
+  display: grid; gap: 0.9rem; padding: 1.35rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.verdict > div { display: grid; gap: 0.3rem; align-content: start; min-width: 0; }
+.verdict h3 { font-size: inherit; font-weight: inherit; letter-spacing: 0; line-height: 1; }
+.verdict p { font-size: 0.97rem; }
+.verdict .gist { color: var(--muted); font-size: 0.9rem; margin-top: 0.35rem; }
+@media (min-width: 52rem) {
+  .verdict { grid-template-columns: 15rem minmax(0, 1fr) minmax(0, 1fr); gap: 2rem; }
+}
+.callout {
+  margin-top: 2rem; padding: 1.25rem 1.35rem;
+  background: var(--accent-soft); border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0;
+  display: grid; gap: 0.4rem; max-width: 52rem;
+}
+.callout p { font-size: 0.98rem; }
+
+/* Scenarios */
+.grid {
+  display: grid; gap: 1px; background: var(--line);
+  border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
+}
+.scn {
+  background: var(--surface); padding: 1.35rem 1.25rem 1.4rem;
+  display: grid; gap: 0.6rem; align-content: start; min-width: 0;
+}
+.scn .n { font: 500 0.75rem/1 var(--mono); color: var(--accent); letter-spacing: 0.06em; }
+.scn p { color: var(--muted); font-size: 0.92rem; line-height: 1.55; }
+.scn .meta { display: flex; flex-wrap: wrap; gap: 0.3rem 0.35rem; align-items: center; margin-top: 0.2rem; }
+.scn .meta .lbl { flex-basis: 100%; }
+.scn .meta code {
+  font-size: 0.72rem; color: var(--ink); background: var(--sunken);
+  border: 1px solid var(--line); border-radius: 3px; padding: 0.12em 0.4em;
+}
+.scn .meta code.out { background: transparent; border-color: var(--line-strong); font-weight: 600; }
+@media (min-width: 40rem) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 70rem) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* Integration */
+.steps { display: grid; gap: clamp(2.5rem, 2rem + 2vw, 4rem); }
+.step { display: grid; gap: 1.5rem; }
+.step > * { min-width: 0; }
+.step-copy { display: grid; gap: 0.8rem; align-content: start; }
+.step-copy .n {
+  font: 500 0.75rem/1 var(--mono); letter-spacing: 0.08em; color: var(--accent);
+  display: flex; align-items: center; gap: 0.75rem;
+}
+.step-copy .n::after { content: ""; height: 1px; flex: 1; background: var(--line); }
+.step-copy h3 { font-size: 1.25rem; letter-spacing: -0.02em; }
+.step-copy p { color: var(--muted); font-size: 0.97rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.2rem; }
+.chips li {
+  font: 500 0.75rem/1 var(--mono); padding: 0.4rem 0.55rem;
+  border: 1px solid var(--line-strong); border-radius: 4px; white-space: nowrap;
+}
+@media (min-width: 58rem) {
+  .step { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 3rem; }
+  .step-copy { position: sticky; top: 5.5rem; }
+}
+
+/* Differentiators */
+.why { display: grid; gap: 0; border-top: 1px solid var(--line-strong); counter-reset: why; }
+.why > div {
+  display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: 0.25rem 0.5rem;
+  padding: 1.35rem 0; border-bottom: 1px solid var(--line); counter-increment: why; align-content: start;
+}
+.why > div::before {
+  content: counter(why, decimal-leading-zero);
+  font: 500 0.75rem/1.6 var(--mono); color: var(--accent); letter-spacing: 0.06em; grid-row: span 2;
+}
+.why dt { font-weight: 650; letter-spacing: -0.01em; grid-column: 2; }
+.why dd { color: var(--muted); font-size: 0.95rem; grid-column: 2; }
+@media (min-width: 52rem) {
+  .why { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 3.5rem; }
+}
+
+/* Console */
+.console { display: grid; gap: 2.5rem; align-items: start; }
+.console > * { min-width: 0; }
+.ops { display: grid; gap: 0; border-top: 1px solid var(--line-strong); }
+.ops li { padding: 1.05rem 0; border-bottom: 1px solid var(--line); display: grid; gap: 0.2rem; }
+.ops b { font-weight: 650; letter-spacing: -0.01em; }
+.ops span { color: var(--muted); font-size: 0.95rem; }
+.graph {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+  padding: 1rem 1rem 0.9rem;
+}
+.graph svg { display: block; width: 100%; height: auto; }
+.graph figcaption { color: var(--muted); font-size: 0.85rem; margin-top: 0.6rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
+.graph text { font: 500 13px var(--mono); fill: var(--muted); }
+.graph .t-ink { fill: var(--ink); }
+.graph .e { stroke: var(--line-strong); stroke-width: 1.5; fill: none; }
+.graph .e-hard { stroke: var(--ink); }
+.graph .e-soft { stroke: var(--ink); stroke-dasharray: 1.5 5; stroke-linecap: round; }
+.graph .e-rev { stroke: var(--stop); stroke-dasharray: 6 5; }
+.graph .node { fill: var(--surface); stroke: var(--ink); stroke-width: 1.5; }
+.graph .node-bad { stroke: var(--stop); }
+.graph .node-good { stroke: var(--ok); }
+.graph .t-bad { fill: var(--stop); }
+.graph .t-good { fill: var(--ok); }
+@media (min-width: 58rem) {
+  .console { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3.5rem; }
+}
+
+/* Closing + footer */
+.closing .wrap { display: grid; gap: 1.5rem; justify-items: start; }
+.closing h2 { max-width: 44rem; }
+footer { border-top: 1px solid var(--line); padding: 2rem 0 2.5rem; color: var(--muted); font-size: 0.875rem; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; align-items: center; justify-content: space-between; }
+footer ul { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; }
+footer a { text-decoration: none; transition: color 0.15s ease; }
+footer a:hover { color: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+</style>
+</head>
+<body id="top">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Checkout Doorman, back to top">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path d="M5.5 21V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v16"/>
+        <path d="M3 21h18"/>
+        <path d="M14.5 11.5v2"/>
+      </svg>
+      Checkout Doorman
+    </a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#verdicts">Verdicts</a>
+      <a href="#scenarios">Scenarios</a>
+      <a href="#integration">Integration</a>
+      <a href="#why">Why Doorman</a>
+      <a href="#console">Console</a>
+    </nav>
+    <a class="btn btn-primary btn-sm" href="https://app.checkoutdoorman.com/"><span class="pre">Open the&nbsp;</span>console</a>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="wrap hero-head">
+    <span class="eyebrow">Revenue and checkout protection</span>
+    <h1 id="hero-title">A business decision for every money action. <span>Not a raw visitor ID.</span></h1>
+  </div>
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <p class="lede">Checkout Doorman sits next to your signup, promo, trial and checkout flows. Your backend asks one question per action and gets back what to do with it: allow, require <span class="nw">3-D&nbsp;Secure</span>, offer non-card payment only, withhold the incentive, or block.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://app.checkoutdoorman.com/">Open the console
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
+        </a>
+        <a class="btn btn-ghost" href="#integration">See the integration</a>
+      </div>
+      <dl class="facts">
+        <div><dt class="lbl">Latency</dt><dd>Server-side decisions target under 15&nbsp;ms p95</dd></div>
+        <div><dt class="lbl">Rollout</dt><dd>Shadow mode and holdout before anything is enforced</dd></div>
+        <div><dt class="lbl">Browser</dt><dd>Static first-party SDK, one cookie, no card fields read</dd></div>
+      </dl>
+    </div>
+
+    <div>
+      <figure class="code" aria-label="Example decision request and response">
+        <figcaption><b>POST /v1/decide</b><span>Authorization: Bearer dm_sk_...</span></figcaption>
+<pre tabindex="0"><code>{
+  <span class="s">"action"</span>: <span class="s">"checkout"</span>,
+  <span class="s">"account_id"</span>: <span class="s">"acct_8f2c"</span>,
+  <span class="s">"event_token"</span>: <span class="s">"ev_..."</span>
+}
+
+<span class="c">// 200 OK</span>
+{
+  <span class="s">"verdict"</span>: <span class="hl">"STEP_UP_3DS"</span>,
+  <span class="s">"signal_families"</span>: [<span class="s">"ENV"</span>],
+  <span class="s">"reason_codes"</span>: [<span class="s">"ENV_NETWORK_VPN"</span>],
+  <span class="s">"rail_instruction"</span>: {
+    <span class="s">"allow_card_transaction_create"</span>: true,
+    <span class="s">"require_three_d_secure_authenticated_before_capture"</span>: true,
+    <span class="s">"apply_incentive"</span>: true
+  }
+}</code></pre>
+      </figure>
+      <p class="note">A new buyer on a VPN: one environment vote. The card stays available behind <span class="nw">3-D&nbsp;Secure</span>, and the order is not refused.</p>
+    </div>
+  </div>
+</section>
+
+<section id="verdicts" aria-labelledby="verdicts-title">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">01 / Verdicts</span>
+      <h2 id="verdicts-title">Five answers your billing code can act on</h2>
+      <p class="lede">Each verdict maps to a concrete branch in your payment flow, on whichever rail you use: direct card acquiring, a merchant-of-record checkout, crypto or bank transfer.</p>
+    </div>
+
+    <div class="verdicts">
+      <article class="verdict">
+        <div>
+          <h3><span class="v v-ok">ALLOW</span></h3>
+          <p class="gist">Nothing to add.</p>
+        </div>
+        <div><span class="lbl">Your backend</span><p>Create the payment or grant the incentive as usual.</p></div>
+        <div><span class="lbl">The buyer</span><p>Sees the normal flow.</p></div>
+      </article>
+
+      <article class="verdict">
+        <div>
+          <h3><span class="v v-warn">STEP_UP_3DS</span></h3>
+          <p class="gist">Friction instead of refusal.</p>
+        </div>
+        <div><span class="lbl">Your backend</span><p>Request <span class="nw">3-D&nbsp;Secure</span> and confirm the result is <code>authenticated</code> before capture. If the processor cannot enforce 3DS through its API, route the order to one that can, or to a non-card rail.</p></div>
+        <div><span class="lbl">The buyer</span><p>Confirms once with their bank, then the purchase completes.</p></div>
+      </article>
+
+      <article class="verdict">
+        <div>
+          <h3><span class="v v-rail">NON_CARD_RAIL_ONLY</span></h3>
+          <p class="gist">Keep the sale, drop the chargeback exposure.</p>
+        </div>
+        <div><span class="lbl">Your backend</span><p>Do not create a card transaction. Render only irreversible methods such as crypto or bank transfer.</p></div>
+        <div><span class="lbl">The buyer</span><p>Can still pay, just not by card.</p></div>
+      </article>
+
+      <article class="verdict">
+        <div>
+          <h3><span class="v v-deny">DENY_INCENTIVE</span></h3>
+          <p class="gist">Refuse the giveaway, not the customer.</p>
+        </div>
+        <div><span class="lbl">Your backend</span><p>Withhold the discount, trial, bonus or referral payout for this claim.</p></div>
+        <div><span class="lbl">The buyer</span><p>Keeps the account and can buy at the regular price.</p></div>
+      </article>
+
+      <article class="verdict">
+        <div>
+          <h3><span class="v v-stop">BLOCK</span></h3>
+          <p class="gist">Reserved for confirmed abuse.</p>
+        </div>
+        <div><span class="lbl">Your backend</span><p>Refuse the action. Used for confirmed card fraud, card testing and bot floods.</p></div>
+        <div><span class="lbl">The buyer</span><p>The action is declined.</p></div>
+      </article>
+    </div>
+
+    <div class="callout">
+      <h3>A risky-looking but honest buyer gets friction, not a ban</h3>
+      <p>Plenty of legitimate customers use privacy browsers and VPNs. Environment signals on their own can ask for <span class="nw">3-D&nbsp;Secure</span> at most; they never switch card payments off. Taking the card rail away or blocking requires a confirmed fraud link, or agreement between independent signal families that includes payment or graph evidence.</p>
+    </div>
+  </div>
+</section>
+
+<section id="scenarios" aria-labelledby="scenarios-title">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">02 / Scenarios</span>
+      <h2 id="scenarios-title">Eight ways revenue leaks, one decision endpoint</h2>
+      <p class="lede">Every scenario is an <code>action</code> you pass to <code>/v1/decide</code>. Some return an answer specific to that action.</p>
+    </div>
+
+    <ul class="grid">
+      <li class="scn">
+        <span class="n">01</span>
+        <h3>Payment fraud, card testing and chargebacks</h3>
+        <p>Multi-account card rings, card testing from one account, zero-amount card checks through auto top-up, parallel-tab races and dormant accounts.</p>
+        <div class="meta"><span class="lbl">Actions</span><code>checkout</code><code>card_save</code><code>atu_enable</code><code>atu_charge</code></div>
+        <div class="meta"><span class="lbl">Typical answer</span><code class="out">STEP_UP_3DS</code><code class="out">NON_CARD_RAIL_ONLY</code><code class="out">BLOCK</code></div>
+      </li>
+      <li class="scn">
+        <span class="n">02</span>
+        <h3>Promo, coupon and referral abuse</h3>
+        <p>Repeat claims of first-purchase discounts, referral payouts and welcome bonuses through cleared cookies, private windows, email aliases and disposable domains.</p>
+        <div class="meta"><span class="lbl">Actions</span><code>promo_apply</code><code>bonus_claim</code></div>
+        <div class="meta"><span class="lbl">Typical answer</span><code class="out">DENY_INCENTIVE</code></div>
+      </li>
+      <li class="scn">
+        <span class="n">03</span>
+        <h3>Free trial and AI credit abuse</h3>
+        <p>Repeat signups for free trials, LLM tokens and GPU inference. One physical device, one free tier.</p>
+        <div class="meta"><span class="lbl">Actions</span><code>trial_claim</code><code>credit_grant</code></div>
+        <div class="meta"><span class="lbl">Typical answer</span><code class="out">DENY_INCENTIVE</code><code class="out">STEP_UP_VERIFY</code><code class="out">DEGRADED_TRIAL</code></div>
+      </li>
+      <li class="scn">
+        <span class="n">04</span>
+        <h3>Regional pricing arbitrage</h3>
+        <p>A claimed country is checked against network type, time zone and locale, the device's past geography and the card country.</p>
+        <div class="meta"><span class="lbl">Actions</span><code>pricing_tier_check</code></div>
+        <div class="meta"><span class="lbl">Typical answer</span><code class="out">STANDARD_PRICE_ONLY</code></div>
+      </li>
+      <li class="scn">
+        <span class="n">05</span>
+        <h3>SMS pumping and OTP toll fraud</h3>
+        <p>Browserless OTP requests, phone countries that do not match the device, and bursts of codes to many numbers from one device or subnet, caught before the message is sent.</p>
+        <div class="meta"><span class="lbl">Actions</span><code>sms_otp_send</code></div>
+        <div class="meta"><span class="lbl">Typical answer</span><code class="out">STEP_UP_VERIFY</code><code class="out">BLOCK</code></div>
+      </li>
+      <li class="scn">
+        <span class="n">06</span>
+        <h3>Account takeover and credential stuffing</h3>
+        <p>Login attempts across many accounts from one device, and withdrawals or API-key creation on a paid account from a new device on an unusual network.</p>
+        <div class="meta"><span class="lbl">Actions</span><code>login</code><code>sensitive_action</code></div>
+        <div class="meta"><span class="lbl">Typical answer</span><code class="out">STEP_UP_MFA</code></div>
+      </li>
+      <li class="scn">
+        <span class="n">07</span>
+        <h3>Account sharing</h3>
+        <p>Counts distinct physical devices and simultaneous distant networks, telling one owner's laptop, phone and desktop apart from a resold seat. The answer is an upsell, not a ban.</p>
+        <div class="meta"><span class="lbl">Actions</span><code>session_heartbeat</code></div>
+        <div class="meta"><span class="lbl">Typical answer</span><code class="out">UPSELL_TEAM_SEATS</code></div>
+      </li>
+      <li class="scn">
+        <span class="n">08</span>
+        <h3>Paywall and metered-quota bypass</h3>
+        <p>A server-side quota counter keyed to the physical device and subnet, so a private window or cleared cookies do not reset the free allowance.</p>
+        <div class="meta"><span class="lbl">Actions</span><code>paywall_meter</code></div>
+        <div class="meta"><span class="lbl">Typical answer</span><code class="out">DENY_INCENTIVE</code></div>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section id="integration" aria-labelledby="integration-title">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">03 / Integration</span>
+      <h2 id="integration-title">Three steps from script tag to enforced verdicts</h2>
+      <p class="lede">A script tag and a first-party route in the browser, one call from your backend, and a feedback loop that keeps the graph honest.</p>
+    </div>
+
+    <ol class="steps">
+      <li class="step">
+        <div class="step-copy">
+          <span class="n">STEP 1</span>
+          <h3>Load the SDK from your own origin</h3>
+          <p>Add the script tag and a small proxy route so that <code>/_dm/*</code> is served first-party from your domain. The console generates the route for your stack, with the visitor address signed on the way through.</p>
+          <ul class="chips" aria-label="Supported proxy adapters">
+            <li>Cloudflare Worker</li>
+            <li>Next.js</li>
+            <li>Express</li>
+            <li>Fastify</li>
+            <li>Nginx</li>
+            <li>Caddy</li>
+          </ul>
+          <p>Right before the protected action, ask the SDK for its tokens and post them with the form.</p>
+        </div>
+        <div>
+          <figure class="code">
+            <figcaption><b>index.html</b><span>browser</span></figcaption>
+<pre tabindex="0"><code>&lt;script src=<span class="s">"/_dm/v1/sdk.js"</span> data-site-key=<span class="s">"dm_pk_..."</span> async&gt;&lt;/script&gt;</code></pre>
+          </figure>
+          <figure class="code">
+            <figcaption><b>doorman-proxy.js</b><span>Express</span></figcaption>
+<pre tabindex="0"><code>import { createExpressMiddleware } from <span class="s">'@checkout-doorman/adapters/express'</span>;
+
+app.use(createExpressMiddleware({
+  sitePublicKey: process.env.DOORMAN_SITE_KEY,
+  workerSigningSecret: process.env.DOORMAN_WORKER_SIGNING_SECRET,
+}));</code></pre>
+          </figure>
+          <figure class="code">
+            <figcaption><b>checkout.js</b><span>browser</span></figcaption>
+<pre tabindex="0"><code><span class="c">// Resolves within a short wait budget and never rejects.</span>
+const { eventToken, sealedToken } =
+  await CheckoutDoorman.identify({ action: <span class="s">'checkout'</span> });
+
+form.elements.dm_event_token.value = eventToken ?? <span class="s">''</span>;
+form.elements.dm_sealed_token.value = sealedToken ?? <span class="s">''</span>;</code></pre>
+          </figure>
+        </div>
+      </li>
+
+      <li class="step">
+        <div class="step-copy">
+          <span class="n">STEP 2</span>
+          <h3>Ask for a decision from your backend</h3>
+          <p>Call <code>POST /v1/decide</code> with the action, the account and the tokens from the browser. The Node SDK wraps the call and answers low-risk actions locally from a clean sealed token, with no network round trip.</p>
+          <p>If the service cannot be reached within the deadline, <code>checkOrDecide</code> does not throw. It returns a deterministic fail-mode verdict for the action, so an outage never blocks an honest sign-in and never softens a money-losing action.</p>
+          <p>Background actions such as an auto top-up charge are decided from the account and instrument graph, without a browser token.</p>
+        </div>
+        <div>
+          <figure class="code">
+            <figcaption><b>checkout.ts</b><span>Node.js</span></figcaption>
+<pre tabindex="0"><code>import { DoormanClient } from <span class="s">'@checkout-doorman/sdk-node'</span>;
+
+const doorman = new DoormanClient({
+  apiKey: process.env.DOORMAN_SECRET_KEY,  <span class="c">// dm_sk_...</span>
+  baseUrl: process.env.DOORMAN_URL,
+});
+await doorman.init();        <span class="c">// once at boot</span>
+doorman.startOutboxSync();   <span class="c">// keeps the local freeze set current</span>
+
+const { verdict } = await doorman.checkOrDecide({
+  action: <span class="s">'checkout'</span>,
+  accountId: user.id,
+  eventToken: req.body.dm_event_token,
+  sealedToken: req.body.dm_sealed_token,
+});
+
+switch (verdict) {
+  case <span class="s">'ALLOW'</span>:
+    return createCardPayment(order);
+  case <span class="s">'STEP_UP_3DS'</span>:
+    return createCardPayment(order, { requireThreeDSecure: true });
+  case <span class="s">'NON_CARD_RAIL_ONLY'</span>:
+    return showNonCardMethods(order);
+  default:
+    return declineOrder(order);
+}</code></pre>
+          </figure>
+        </div>
+      </li>
+
+      <li class="step">
+        <div class="step-copy">
+          <span class="n">STEP 3</span>
+          <h3>Close the loop</h3>
+          <p>Report payment outcomes to <code>POST /v1/payment-attempt</code> and disputes, early fraud alerts, won disputes and manual decisions to <code>POST /v1/feedback</code>. A won dispute lifts the poison it caused.</p>
+          <p>Commands for your billing system, including <code>ring.poisoned</code>, <code>link.revoked</code> and <code>preemptive_refund.recommended</code>, arrive as signed webhooks and stay available through the <code>GET /v1/events</code> cursor, so a missed delivery is never a missed command.</p>
+        </div>
+        <div>
+          <figure class="code">
+            <figcaption><b>POST /v1/feedback</b><span>Authorization: Bearer dm_sk_...</span></figcaption>
+<pre tabindex="0"><code>{
+  <span class="s">"type"</span>: <span class="s">"dispute_opened"</span>,
+  <span class="s">"alert_source"</span>: <span class="s">"psp"</span>,
+  <span class="s">"external_payment_id"</span>: <span class="s">"pay_1042"</span>,
+  <span class="s">"psp_reason_code"</span>: <span class="s">"fraudulent"</span>,
+  <span class="s">"idempotency_key"</span>: <span class="s">"dispute-1042"</span>
+}</code></pre>
+          </figure>
+          <figure class="code">
+            <figcaption><b>webhooks.ts</b><span>Node.js</span></figcaption>
+<pre tabindex="0"><code>import { verifyWebhookSignature } from <span class="s">'@checkout-doorman/sdk-node'</span>;
+
+<span class="c">// X-Doorman-Signature: t=&lt;unix&gt;,v1=&lt;hex&gt;, HMAC-SHA256 over the raw body</span>
+const trusted = verifyWebhookSignature(
+  rawBody,
+  req.headers[<span class="s">'x-doorman-signature'</span>],
+  process.env.DOORMAN_WEBHOOK_SECRET,
+);
+if (!trusted) return res.status(400).end();</code></pre>
+          </figure>
+          <figure class="code">
+            <figcaption><b>GET /v1/events?after_cursor=1841</b><span>cursor sync</span></figcaption>
+<pre tabindex="0"><code>{
+  <span class="s">"events"</span>: [
+    { <span class="s">"cursor"</span>: 1842, <span class="s">"type"</span>: <span class="s">"ring.poisoned"</span>, <span class="s">"payload"</span>: { ... } },
+    { <span class="s">"cursor"</span>: 1843, <span class="s">"type"</span>: <span class="s">"preemptive_refund.recommended"</span>, <span class="s">"payload"</span>: { ... } }
+  ],
+  <span class="s">"next_cursor"</span>: 1843,
+  <span class="s">"has_more"</span>: false
+}</code></pre>
+          </figure>
+        </div>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section id="why" aria-labelledby="why-title">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">04 / Why Doorman</span>
+      <h2 id="why-title">Designed so protection does not cost you good customers</h2>
+      <p class="lede">A false positive is lost revenue too. These are the mechanisms that keep the two kinds of loss in balance.</p>
+    </div>
+
+    <dl class="why">
+      <div>
+        <dt>Five independent signal families</dt>
+        <dd>Environment, identity, payment, graph and behavior are scored as separate families. A privacy browser together with a VPN is one correlated environment vote, not two signals.</dd>
+      </div>
+      <div>
+        <dt>Revocable link graph with un-merge</dt>
+        <dd>Accounts, devices, cards and emails are atomic nodes joined by edges that carry provenance. Any edge can be revoked and a ring un-merged; there is no irreversible cluster ID.</dd>
+      </div>
+      <div>
+        <dt>Positive maturity for established customers</dt>
+        <dd><code>verified_good</code> is earned by positive evidence such as an authenticated <span class="nw">3-D&nbsp;Secure</span> payment or clean billing cycles, and it carries over when a card is reissued. Import your payment history so existing customers start out trusted.</dd>
+      </div>
+      <div>
+        <dt>Shadow mode, holdout and a retro-simulator</dt>
+        <dd>Run rules in shadow, keep a configurable holdout to measure real precision, and replay a candidate rule against your own history before it touches a live order.</dd>
+      </div>
+      <div>
+        <dt>Preemptive refund recommendations</dt>
+        <dd>After a fraud alert or chargeback, an expected-value model weighs refunding linked payments now against the likely cost of their disputes. Small, tightly linked payments are flagged for automatic refund; larger ones go to review.</dd>
+      </div>
+      <div>
+        <dt>Visa Compelling Evidence 3.0 export</dt>
+        <dd><code>GET /v1/ce3-bundle</code> returns the prior-transaction matches a CE 3.0 response needs for a disputed payment, as JSON or PDF.</dd>
+      </div>
+      <div>
+        <dt>Static browser SDK that never reads card fields</dt>
+        <dd>One cacheable file with no per-request mutation, compatible with Subresource Integrity. That makes it straightforward to inventory and authorize under PCI DSS 6.4.3.</dd>
+      </div>
+      <div>
+        <dt>One first-party cookie, no hidden storage</dt>
+        <dd><code>__Host-dm_id</code> is set by your own origin as a Secure, HttpOnly, host-only cookie. Nothing is stashed in IndexedDB or the Cache API to bring it back after it is cleared.</dd>
+      </div>
+    </dl>
+  </div>
+</section>
+
+<section id="console" aria-labelledby="console-title">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">05 / Operator console</span>
+      <h2 id="console-title">For the cases that need a human</h2>
+      <p class="lede">Every automated decision is explainable and reversible from the console.</p>
+    </div>
+
+    <div class="console">
+      <ul class="ops">
+        <li><b>Ring investigation</b><span>See every account, device, card and email in a ring, and which link joined them and why.</span></li>
+        <li><b>One-click verify, un-merge and un-poison</b><span>Mark a customer as verified, revoke a wrong link or lift a poison. The change reaches your billing system as an event.</span></li>
+        <li><b>Refund queue</b><span>Review preemptive refund recommendations with the expected-value reasoning behind each one.</span></li>
+        <li><b>Rules and simulator</b><span>Edit rules, run them in shadow and compare outcomes on historical traffic before enforcing.</span></li>
+        <li><b>Keys and onboarding snippets</b><span>Issue <code>dm_pk_</code> and <code>dm_sk_</code> keys and copy the generated proxy route for your stack.</span></li>
+      </ul>
+
+      <figure class="graph">
+        <svg viewBox="0 0 400 262" role="img" aria-labelledby="graph-title graph-desc">
+          <title id="graph-title">Link graph of a ring</title>
+          <desc id="graph-desc">Accounts A and B share a card through hard links and form a poisoned ring. Account C was joined to the same device through a soft link that an operator revoked, so C stays verified good.</desc>
+          <text x="22" y="26">poisoned ring</text>
+          <text x="345" y="166" text-anchor="middle" class="t-good">verified_good</text>
+
+          <path class="e e-hard" d="M68 84 118 118"/>
+          <path class="e e-hard" d="M68 168 118 134"/>
+          <path class="e e-soft" d="M70 184 190 204"/>
+          <path class="e e-rev" d="M262 206h64"/>
+          <text x="294" y="196" text-anchor="middle" class="t-bad">revoked</text>
+
+          <circle class="node node-bad" cx="52" cy="76" r="18"/>
+          <text x="52" y="80" text-anchor="middle" class="t-ink">A</text>
+          <circle class="node node-bad" cx="52" cy="178" r="18"/>
+          <text x="52" y="182" text-anchor="middle" class="t-ink">B</text>
+
+          <rect class="node" x="118" y="112" width="68" height="28" rx="4"/>
+          <text x="152" y="130" text-anchor="middle" class="t-ink">card</text>
+          <rect class="node" x="190" y="192" width="72" height="28" rx="4"/>
+          <text x="226" y="210" text-anchor="middle" class="t-ink">device</text>
+
+          <circle class="node node-good" cx="345" cy="206" r="18"/>
+          <text x="345" y="210" text-anchor="middle" class="t-ink">C</text>
+
+          <path class="e e-hard" d="M22 248h24"/>
+          <text x="52" y="252">hard link</text>
+          <path class="e e-soft" d="M140 248h24"/>
+          <text x="170" y="252">soft link</text>
+          <path class="e e-rev" d="M258 248h24"/>
+          <text x="288" y="252">revoked</text>
+        </svg>
+        <figcaption>A soft device match alone never merges an established customer into a ring, and a link that turns out to be wrong can be revoked without rebuilding anything.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="closing" aria-labelledby="closing-title">
+  <div class="wrap">
+    <span class="eyebrow">Get started</span>
+    <h2 id="closing-title">Start in shadow mode. Enforce when your own numbers say so.</h2>
+    <p class="lede">Create a site, paste the snippets, and watch what the verdicts would have been on live traffic before a single order is affected.</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="https://app.checkoutdoorman.com/">Open the console
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
+      </a>
+      <a class="btn btn-ghost" href="#integration">Review the integration</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>&copy; 2026 Checkout Doorman</span>
+    <ul aria-label="Footer">
+      <li><a href="#verdicts">Verdicts</a></li>
+      <li><a href="#scenarios">Scenarios</a></li>
+      <li><a href="#integration">Integration</a></li>
+      <li><a href="#why">Why Doorman</a></li>
+      <li><a href="#console">Console</a></li>
+      <li><a href="#top">Back to top</a></li>
+    </ul>
+  </div>
+</footer>
+</body>
+</html>

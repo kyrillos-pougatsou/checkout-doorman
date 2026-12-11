@@ -13,7 +13,9 @@
     "build:sdk": "node packages/sdk-browser/scripts/build-sdk.mjs",
     "ip:update": "node packages/ip-intel/scripts/build-ip-index.mjs",
     "db:migrate": "node --experimental-strip-types packages/core/src/db/migrate.ts",
+    "bootstrap:operator": "node --experimental-strip-types packages/core/scripts/bootstrap-operator.ts",
     "start:core": "node --experimental-strip-types packages/core/src/server/main.ts",
+    "start:mcp": "node --experimental-strip-types packages/mcp/src/main.ts",
     "replay": "node --experimental-strip-types packages/replay/src/cli.ts",
     "test:ip": "node --test --experimental-strip-types packages/ip-intel/test/*.test.ts",
     "test:db": "node --test --experimental-strip-types tests/db/*.test.ts",
@@ -21,7 +23,9 @@
     "test:api": "node --test --experimental-strip-types tests/api/*.test.ts",
     "test:replay": "node --test --experimental-strip-types tests/replay/*.test.ts",
     "test:sdk": "node --test --experimental-strip-types tests/sdk/*.test.ts",
-    "test": "npm run test:ip && npm run test:db && npm run test:engine && npm run test:api && npm run test:replay && npm run test:sdk"
+    "test:console": "node --test --experimental-strip-types tests/console/*.test.ts",
+    "test:mcp": "node --test --experimental-strip-types tests/mcp/*.test.ts",
+    "test": "npm run test:ip && npm run test:db && npm run test:engine && npm run test:api && npm run test:replay && npm run test:sdk && npm run test:console && npm run test:mcp"
   },
   "dependencies": {
     "fastify": "^5.2.0",

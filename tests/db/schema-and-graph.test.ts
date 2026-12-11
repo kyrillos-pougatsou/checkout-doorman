@@ -46,6 +46,7 @@ const MIGRATIONS = [
   '004_payments_ce3_poison_outbox',
   '005_partitions_and_quotas',
   '006_hub_quarantine_and_mcp_keys',
+  '007_console_and_ce3_indexes',
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
