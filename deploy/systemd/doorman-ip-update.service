@@ -1,0 +1,25 @@
+[Unit]
+Description=Checkout Doorman offline IP intelligence index refresh
+Wants=network-online.target
+After=network-online.target
+# Skipped (not failed) until the application has been deployed.
+ConditionPathExists=/opt/checkout-doorman/packages/ip-intel/scripts/build-ip-index.mjs
+
+[Service]
+Type=oneshot
+User=doorman
+Group=doorman
+WorkingDirectory=/opt/checkout-doorman
+Environment=NODE_ENV=production
+Environment=HOME=/var/lib/doorman
+Environment=DOORMAN_IP_INDEX_PATH=/var/lib/doorman/ip-intel/ip-intel.bin
+EnvironmentFile=-/etc/doorman/doorman.env
+ExecStart=/usr/local/bin/node packages/ip-intel/scripts/build-ip-index.mjs
+Nice=10
+TimeoutStartSec=30min
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/doorman/ip-intel

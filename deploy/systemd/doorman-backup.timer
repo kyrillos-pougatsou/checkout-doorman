@@ -1,0 +1,10 @@
+[Unit]
+Description=Checkout Doorman daily PostgreSQL backup (03:15 UTC)
+
+[Timer]
+OnCalendar=*-*-* 03:15:00 UTC
+Persistent=true
+Unit=doorman-backup.service
+
+[Install]
+WantedBy=timers.target

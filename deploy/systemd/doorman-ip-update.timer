@@ -1,0 +1,10 @@
+[Unit]
+Description=Checkout Doorman daily IP intelligence index refresh (04:15 UTC)
+
+[Timer]
+OnCalendar=*-*-* 04:15:00 UTC
+Persistent=true
+Unit=doorman-ip-update.service
+
+[Install]
+WantedBy=timers.target

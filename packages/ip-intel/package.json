@@ -1,0 +1,16 @@
+{
+  "name": "@checkout-doorman/ip-intel",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Offline DMIP binary IP intelligence index: sweep-line compiler, feed updater and mmap reader",
+  "type": "module",
+  "engines": {
+    "node": ">=22.6.0"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "imports": {
+    "#ip-intel/*": "./src/*.ts"
+  }
+}

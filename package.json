@@ -1,0 +1,28 @@
+{
+  "name": "checkout-doorman",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Checkout Doorman — B2B Revenue & Checkout Protection Engine",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "build:native": "node packages/ip-intel/scripts/build-native.mjs",
+    "ip:update": "node packages/ip-intel/scripts/build-ip-index.mjs",
+    "db:migrate": "node --experimental-strip-types packages/core/src/db/migrate.ts",
+    "test:ip": "node --test --experimental-strip-types packages/ip-intel/test/*.test.ts",
+    "test:db": "node --test --experimental-strip-types tests/db/*.test.ts",
+    "test": "npm run test:ip && npm run test:db"
+  },
+  "dependencies": {
+    "fastify": "^5.2.0",
+    "pg": "^8.13.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "@types/pg": "^8.11.11",
+    "typescript": "^5.7.3"
+  }
+}

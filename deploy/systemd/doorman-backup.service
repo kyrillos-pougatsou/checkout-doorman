@@ -1,0 +1,22 @@
+[Unit]
+Description=Checkout Doorman daily PostgreSQL backup (zstd + age)
+Documentation=file:/usr/local/bin/doorman-backup.sh
+Requires=postgresql@17-main.service
+After=postgresql@17-main.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=postgres
+Group=postgres
+ExecStart=/usr/local/bin/doorman-backup.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+TimeoutStartSec=2h
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/doorman/backups
