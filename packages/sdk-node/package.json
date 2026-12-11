@@ -1,0 +1,13 @@
+{
+  "name": "@checkout-doorman/sdk-node",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Checkout Doorman server SDK for Node.js: local sealed-token fast path, /v1/decide with deterministic fail modes, outbox sync and webhook verification",
+  "type": "module",
+  "engines": {
+    "node": ">=22.6.0"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

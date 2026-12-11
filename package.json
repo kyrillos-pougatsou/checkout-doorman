@@ -12,9 +12,14 @@
     "build:native": "node packages/ip-intel/scripts/build-native.mjs",
     "ip:update": "node packages/ip-intel/scripts/build-ip-index.mjs",
     "db:migrate": "node --experimental-strip-types packages/core/src/db/migrate.ts",
+    "start:core": "node --experimental-strip-types packages/core/src/server/main.ts",
+    "replay": "node --experimental-strip-types packages/replay/src/cli.ts",
     "test:ip": "node --test --experimental-strip-types packages/ip-intel/test/*.test.ts",
     "test:db": "node --test --experimental-strip-types tests/db/*.test.ts",
-    "test": "npm run test:ip && npm run test:db"
+    "test:engine": "node --test --experimental-strip-types tests/engine/*.test.ts",
+    "test:api": "node --test --experimental-strip-types tests/api/*.test.ts",
+    "test:replay": "node --test --experimental-strip-types tests/replay/*.test.ts",
+    "test": "npm run test:ip && npm run test:db && npm run test:engine && npm run test:api && npm run test:replay"
   },
   "dependencies": {
     "fastify": "^5.2.0",
